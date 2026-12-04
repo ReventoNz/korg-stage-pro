@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Korg Stage Pro — Terce & Auto Boje</title>
+<style>
+  :root {
+    --bg: #090b10;
+    --card: #121621;
+    --card2: #181e2c;
+    --border: #252e42;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --green-dim: rgba(16,185,129,0.16);
+    --blue: #38bdf8;
+    --blue-dim: rgba(56,189,248,0.16);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.18);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.18);
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100%; overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+  }
+  /* Top bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: #0d111a; border-bottom: 1px solid var(--border);
+    gap: 8px; flex-shrink: 0;
+  }
+  .midi-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card2); border: 1px solid var(--border);
+    padding: 7px 11px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    cursor: pointer; min-width: 0; flex: 1;
+  }
+  .midi-pill.connected { border-color: var(--green); background: var(--green-dim); color: #d1fae5; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; flex-shrink: 0; }
+  .midi-pill.connected .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .midi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leds { display: flex; gap: 5px; align-items: center; font-size: 10px; color: var(--muted); font-weight: 700; }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: #334155; transition: background 0.05s; }
+  .led.in-on { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+  .led.out-on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .btn-panic {
+    background: var(--red-dim); border: 1px solid var(--red); color: #fecaca;
+    font-weight: 800; font-size: 12px; letter-spacing: 0.5px;
+    padding: 8px 12px; border-radius: 10px; cursor: pointer; flex-shrink: 0;
+  }
+  .btn-panic:active { background: var(--red); color: #fff; transform: scale(0.96); }
+
+  /* Tabs */
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: #0d111a; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .tab {
+    padding: 11px 4px; text-align: center; font-size: 12px; font-weight: 700;
+    color: var(--muted); border-bottom: 3px solid transparent; cursor: pointer;
+    letter-spacing: 0.3px;
+  }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); background: rgba(16,185,129,0.06); }
+
+  /* Main scroll area */
+  .content { flex: 1; overflow-y: auto; padding: 12px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px; margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px;
+    color: var(--muted); font-weight: 700; margin-bottom: 9px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* Master Terce button & Display */
+  .hero-row { display: flex; gap: 10px; align-items: stretch; margin-bottom: 12px; }
+  .master-btn {
+    flex: 1.1; border-radius: 14px; border: 2px solid var(--border);
+    background: var(--card2); color: var(--muted);
+    padding: 14px 10px; font-weight: 800; font-size: 15px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .master-btn.on {
+    background: var(--green-dim); border-color: var(--green); color: #ecfdf5;
+    box-shadow: 0 0 18px rgba(16,185,129,0.2);
+  }
+  .master-sub { font-size: 11px; font-weight: 600; opacity: 0.8; }
+  .live-box {
+    flex: 1.4; border-radius: 14px; background: #0c1018; border: 1px solid var(--border);
+    padding: 10px 12px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .live-notes {
+    display: flex; align-items: center; justify-content: space-between; font-size: 22px; font-weight: 800;
+  }
+  .n-in { color: var(--blue); }
+  .n-arr { color: var(--muted); font-size: 15px; }
+  .n-out { color: var(--green); }
+  .live-meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+
+  /* Grids */
+  .root-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
+  .key-btn {
+    background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 13px 0; font-size: 15px; font-weight: 800;
+    cursor: pointer; text-align: center;
+  }
+  .key-btn.sharp { background: #101522; color: #cbd5e1; }
+  .key-btn.active { background: var(--green); border-color: #34d399; color: #052e16; }
+
+  .scale-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .pill-btn {
+    background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 11px 10px; font-size: 13px; font-weight: 700;
+    cursor: pointer; text-align: center;
+  }
+  .pill-btn.active { background: var(--blue-dim); border-color: var(--blue); color: #e0f2fe; }
+  .pill-btn.active-green { background: var(--green-dim); border-color: var(--green); color: #d1fae5; }
+  .pill-btn.active-amber { background: var(--amber-dim); border-color: var(--amber); color: #fef3c7; }
+
+  .interval-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .interval-grid .pill-btn { padding: 10px 4px; font-size: 12px; }
+
+  /* Sliders */
+  .slider-row { margin-bottom: 10px; }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .slider-val { color: var(--green); font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: var(--green); height: 22px; }
+
+  /* Left Hand tab */
+  .chord-banner {
+    background: #0c1018; border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; text-align: center; margin-bottom: 10px;
+  }
+  .chord-big { font-size: 32px; font-weight: 900; color: var(--amber); letter-spacing: 0.5px; }
+  .chord-override { font-size: 13px; color: #fde68a; margin-top: 4px; min-height: 18px; }
+  .sim-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+
+  /* Auto Boje tab */
+  .song-bar { display: flex; gap: 7px; margin-bottom: 10px; }
+  select, input[type=text], input[type=number] {
+    background: #0d111a; border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 9px 10px; font-size: 13px; font-weight: 600;
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--blue); }
+  .song-bar select { flex: 1; }
+  .btn-sm {
+    background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 9px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-sm.green { background: var(--green-dim); border-color: var(--green); color: #d1fae5; }
+  .btn-sm.amber { background: var(--amber-dim); border-color: var(--amber); color: #fef3c7; }
+  .btn-sm.red { background: var(--red-dim); border-color: var(--red); color: #fecaca; }
+
+  .stage-controls { display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; gap: 7px; margin-bottom: 10px; }
+  .stage-btn {
+    padding: 13px 8px; border-radius: 12px; font-weight: 800; font-size: 13px;
+    border: 1px solid var(--border); background: var(--card2); color: var(--text); cursor: pointer;
+  }
+  .stage-btn.next { background: var(--blue-dim); border-color: var(--blue); color: #e0f2fe; }
+  .stage-btn.reset { background: var(--amber-dim); border-color: var(--amber); color: #fef3c7; }
+
+  .cooldown-wrap {
+    height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 10px;
+  }
+  .cooldown-bar { height: 100%; width: 0%; background: var(--amber); transition: width 0.08s linear; }
+
+  .step-card {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px; margin-bottom: 8px; position: relative;
+  }
+  .step-card.active {
+    border-color: var(--green); background: rgba(16,185,129,0.11);
+    box-shadow: 0 0 14px rgba(16,185,129,0.14);
+  }
+  .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .step-name { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+  .step-badge {
+    font-size: 10px; padding: 2px 7px; border-radius: 99px; background: #0f172a;
+    color: var(--blue); border: 1px solid var(--border); font-weight: 700;
+  }
+  .step-card.active .step-badge { background: var(--green); color: #052e16; border-color: var(--green); }
+  .step-trig {
+    margin-top: 7px; font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  .trig-seq { color: #fde68a; font-weight: 700; font-family: monospace; font-size: 13px; }
+  .step-edit {
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border);
+    display: none; gap: 7px; flex-direction: column;
+  }
+  .step-edit.open { display: flex; }
+  .edit-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .edit-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  .edit-field input, .edit-field select { width: 100%; padding: 7px; font-size: 12px; }
+
+  /* Settings / Monitor */
+  .set-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px;
+  }
+  .set-row:last-child { border-bottom: none; }
+  .monitor {
+    background: #06080c; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px; height: 135px; overflow-y: auto;
+    font-family: monospace; font-size: 11px; color: #cbd5e1;
+  }
+  .m-in { color: var(--blue); }
+  .m-out { color: var(--green); }
+  .m-sys { color: var(--amber); }
+
+  /* Mini Keyboard drawer */
+  .kbd-wrap {
+    flex-shrink: 0; background: #0c1018; border-top: 1px solid var(--border);
+  }
+  .kbd-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 12px; font-size: 11px; color: var(--muted); font-weight: 700;
+  }
+  .kbd-keys {
+    position: relative; height: 92px; display: flex; padding: 0 4px 6px 4px; gap: 2px;
+  }
+  .kbd-keys.hidden { display: none; }
+  .wkey {
+    flex: 1; background: #e2e8f0; border-radius: 0 0 6px 6px; position: relative;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
+    font-size: 9px; font-weight: 800; color: #475569; cursor: pointer;
+  }
+  .wkey.bass { background: #cbd5e1; }
+  .wkey.pressed { background: var(--blue); color: #082f49; }
+  .wkey.harm { background: var(--green); color: #052e16; }
+  .bkey {
+    position: absolute; top: 0; width: 4.5%; height: 55%; background: #0f172a;
+    border: 1px solid #334155; border-radius: 0 0 5px 5px; z-index: 3; cursor: pointer;
+  }
+  .bkey.pressed { background: var(--blue); }
+  .bkey.harm { background: var(--green); }
+  .trig-dot {
+    position: absolute; top: 6px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 7px var(--green);
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 390px; padding: 16px;
+  }
+  .modal h3 { margin: 0 0 10px 0; font-size: 16px; }
+  .dev-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px; border-radius: 10px; background: var(--card2);
+    border: 1px solid var(--border); margin-bottom: 8px; cursor: pointer;
+  }
+  .dev-item.connected { border-color: var(--green); background: var(--green-dim); }
+  .preset-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .preset-chip {
+    flex-shrink: 0; padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--card2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+  }
+  .preset-chip.active { background: var(--amber-dim); border-color: var(--amber); color: #fef3c7; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div id="midiPill" class="midi-pill" onclick="openMidiModal()">
+      <span class="dot"></span>
+      <span id="midiLabel" class="midi-name">Spoji USB MIDI</span>
+    </div>
+    <div class="leds">
+      <span>IN</span><span id="ledIn" class="led"></span>
+      <span>OUT</span><span id="ledOut" class="led"></span>
+    </div>
+    <button class="btn-panic" onclick="triggerPanic()">PANIC</button>
+  </div>
+
+  <!-- NAVIGATION TABS -->
+  <div class="tabs">
+    <div class="tab active" data-tab="svirka" onclick="switchTab('svirka')">SVIRKA</div>
+    <div class="tab" data-tab="lijeva" onclick="switchTab('lijeva')">LIJEVA R.</div>
+    <div class="tab" data-tab="boje" onclick="switchTab('boje')">AUTO BOJE</div>
+    <div class="tab" data-tab="postavke" onclick="switchTab('postavke')">POSTAVKE</div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="content">
+
+    <!-- TAB 1: SVIRKA (TERCE) -->
+    <div id="tab-svirka" class="panel active">
+      <div class="hero-row">
+        <button id="btnMaster" class="master-btn on" onclick="toggleTerce()">
+          <span id="masterTxt">TERCE: ON</span>
+          <span id="masterSub" class="master-sub">D Mol Harmonijski</span>
+        </button>
+        <div class="live-box">
+          <div class="live-notes">
+            <span id="dispIn" class="n-in">--</span>
+            <span class="n-arr">→</span>
+            <span id="dispOut" class="n-out">--</span>
+          </div>
+          <div class="live-meta">
+            <span id="dispChordTag">Lijeva: OFF</span>
+            <span id="dispIntTag">+3 Gore</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Tonalitet (Osnovni ton)</span>
+          <span id="currentKeyTxt" style="color:var(--green)">D</span>
+        </div>
+        <div id="rootGrid" class="root-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Ljestvica (Balkanska & Standard)</span></div>
+        <div id="scaleGrid" class="scale-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Interval Terce</span></div>
+        <div id="intervalGrid" class="interval-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Zaštita trilera & Glasnoća terce</span></div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Triler filter (ignoriraj brze ukrase)</span>
+            <span id="trillVal" class="slider-val">45 ms</span>
+          </div>
+          <input type="range" id="rngTrill" min="0" max="100" step="5" value="45" oninput="updateSliders()" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Jačina terce (Velocity %)</span>
+            <span id="velVal" class="slider-val">82%</span>
+          </div>
+          <input type="range" id="rngVel" min="30" max="120" step="2" value="82" oninput="updateSliders()" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Brzi Preseti (1 dodir na gaži)</span>
+          <button class="btn-sm green" onclick="saveCurrentPreset()">+ Spremi</button>
+        </div>
+        <div id="presetRow" class="preset-row"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIJEVA RUKA -->
+    <div id="tab-lijeva" class="panel">
+      <div class="card">
+        <div class="chord-banner">
+          <div id="lhChordBig" class="chord-big">—</div>
+          <div id="lhOverrideTxt" class="chord-override">Drži akord lijevom rukom ili klikni simulator ispod</div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button id="btnLhToggle" class="pill-btn" onclick="toggleLeftHand()">Praćenje: ISKLJUČENO</button>
+          <button id="btnLhMode" class="pill-btn active-amber" onclick="cycleLhMode()">Mod: Hibridni</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Izvor lijeve ruke (Pa5X vs Kronos)</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <button id="btnLhSrcCh" class="pill-btn active" onclick="setLhSource('channel')">Poseban MIDI kanal (Pa5X)</button>
+          <button id="btnLhSrcSplit" class="pill-btn" onclick="setLhSource('split')">Split na Ch 1 (Kronos)</button>
+        </div>
+        <div class="set-row">
+          <span>Split točka (ako je Split mod)</span>
+          <select id="selSplitNote" onchange="updateSettings()">
+            <option value="53">F3 (53)</option>
+            <option value="55">G3 (55)</option>
+            <option value="57">A3 (57)</option>
+            <option value="60" selected>C4 (60)</option>
+            <option value="62">D4 (62)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Simulator akorda (za probu bez Korga)</span>
+          <button class="btn-sm" onclick="clearSimChord()">Očisti</button>
+        </div>
+        <div id="simChordGrid" class="sim-grid"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: AUTO BOJE -->
+    <div id="tab-boje" class="panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Aktivna Pjesma / Foršpil</span>
+          <button id="btnAutoToggle" class="btn-sm green" onclick="toggleAutoBoje()">AUTO: ON</button>
+        </div>
+        <div class="song-bar">
+          <select id="selSong" onchange="selectSong(this.value)"></select>
+          <button class="btn-sm green" onclick="addNewSong()">+ Nova</button>
+          <button class="btn-sm red" onclick="deleteCurrentSong()">Obriši</button>
+        </div>
+        <div class="stage-controls">
+          <button class="stage-btn reset" onclick="resetSongStep()">↺ RESET</button>
+          <button class="stage-btn" onclick="jumpStep(-1)">← NAZAD</button>
+          <button class="stage-btn next" onclick="jumpStep(1)">SLJEDEĆA →</button>
+        </div>
+        <div class="cooldown-wrap"><div id="cooldownBar" class="cooldown-bar"></div></div>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+          <span id="autoStatusTxt">Čeka frazu...</span>
+          <span id="bufNotesTxt" style="font-family:monospace; color:var(--blue);">Buffer: --</span>
+        </div>
+      </div>
+
+      <div id="stepsList"></div>
+
+      <button class="pill-btn active-green" style="width:100%; margin-bottom:12px;" onclick="addStepToSong()">+ Dodaj novu boju (korak)</button>
+
+      <div class="card">
+        <div class="card-title"><span>Parametri prepoznavanja fraza</span></div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Min. trajanje tona (ignorira brze trilere)</span>
+            <span id="abTrillVal" class="slider-val">55 ms</span>
+          </div>
+          <input type="range" id="rngAbTrill" min="0" max="150" step="5" value="55" oninput="updateAutoParams()" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Cooldown nakon prebacivanja (blokada duplog šaltanja)</span>
+            <span id="abCoolVal" class="slider-val">1.0 s</span>
+          </div>
+          <input type="range" id="rngAbCool" min="200" max="2500" step="100" value="1000" oninput="updateAutoParams()" />
+        </div>
+        <div class="set-row">
+          <span>Fuzzy Match (tolerira krivi/dodatni ton između)</span>
+          <button id="btnFuzzy" class="btn-sm green" onclick="toggleFuzzy()">UKLJUČENO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: POSTAVKE -->
+    <div id="tab-postavke" class="panel">
+      <div class="card">
+        <div class="card-title"><span>MIDI Kanali (Korg Pa5X & Kronos)</span></div>
+        <div class="set-row">
+          <span>Desna ruka ULAZ (Upper 1 / Global)</span>
+          <select id="selChIn" onchange="updateSettings()"></select>
+        </div>
+        <div class="set-row">
+          <span>Terce IZLAZ (Upper 2 ili isti kanal)</span>
+          <select id="selChOut" onchange="updateSettings()"></select>
+        </div>
+        <div class="set-row">
+          <span>Lijeva ruka ULAZ (Lower)</span>
+          <select id="selChLh" onchange="updateSettings()"></select>
+        </div>
+        <div class="set-row">
+          <span>Auto Boje IZLAZ (Program Change / CC)</span>
+          <select id="selChPc" onchange="updateSettings()"></select>
+        </div>
+        <div class="set-row">
+          <span>MIDI Thru (samo ako je Local Control OFF)</span>
+          <button id="btnThru" class="btn-sm" onclick="toggleThru()">OFF</button>
+        </div>
+        <div class="set-row">
+          <span>Ugrađeni test zvuk (bez Korga)</span>
+          <button id="btnAudio" class="btn-sm green" onclick="toggleAudio()">ON</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>MIDI Monitor (uživo)</span>
+          <button class="btn-sm" onclick="clearMonitor()">Očisti</button>
+        </div>
+        <div id="midiMonitor" class="monitor"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Brze upute za spajanje</span></div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.55;">
+          <b>Korg Pa5X (USB DEVICE straga → USB-C na S24 Ultra):</b><br/>
+          1. Settings → MIDI → MIDI OUT: <b>Upper 1 = Ch 1</b>, <b>Lower = Ch 3</b>.<br/>
+          2. Settings → MIDI → MIDI IN: <b>Upper 2 = Ch 2</b> (ili Ch 1 ako želiš terce na istoj boji).<br/>
+          3. Za <i>Auto Boje</i> bez prekidanja zvuka postavi korak na <b>Upper Mute</b> (gasi/pali Upper 1–3) ili <b>Program Change</b> za KBD Set / SongBook.<br/><br/>
+          <b>Korg Kronos (USB-B → USB-C):</b><br/>
+          1. Global → MIDI: Global Channel = <b>Ch 1</b> (za Combi: Timbre 1 = Ch 1, Timbre 2 = Ch 2 za terce).<br/>
+          2. U tabu <i>LIJEVA R.</i> prebaci izvor na <b>Split na Ch 1</b>.<br/>
+          3. U <i>AUTO BOJE</i> koristi <b>Program Change</b> (Bank MSB/LSB + Prog) ili Set List slotove.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MINI SPLIT KEYBOARD FOR TESTING -->
+  <div class="kbd-wrap">
+    <div class="kbd-head">
+      <span id="kbdStatus">TEST KLAVIJATURA (Lijevo Bas C3–H3 | Desno Solo C4–E5)</span>
+      <span style="color:var(--blue); cursor:pointer;" onclick="toggleKeyboard()">Sakrij / Prikaži</span>
+    </div>
+    <div id="kbdKeys" class="kbd-keys"></div>
+  </div>
+
+</div>
+
+<!-- MIDI DEVICE MODAL -->
+<div id="midiModal" class="modal-bg" onclick="if(event.target===this) closeMidiModal()">
+  <div class="modal">
+    <h3>USB-MIDI Uređaji</h3>
+    <div id="midiDeviceList" style="margin-bottom:12px;"></div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-sm green" style="flex:1;" onclick="refreshMidiDevices()">Osvježi / Auto-Spoji</button>
+      <button class="btn-sm" onclick="closeMidiModal()">Zatvori</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','Bb','H'];
+
+const SCALES = [
+  { id: 'min_nat',  name: 'Mol prirodni',     iv: [0,2,3,5,7,8,10] },
+  { id: 'min_harm', name: 'Mol harmonijski',  iv: [0,2,3,5,7,8,11] },
+  { id: 'maj',      name: 'Dur',              iv: [0,2,4,5,7,9,11] },
+  { id: 'hijaz',    name: 'Orijent (Hijaz)',  iv: [0,1,4,5,7,8,10] },
+  { id: 'gypsy',    name: 'Ciganski mol',     iv: [0,2,3,6,7,8,11] },
+  { id: 'dorian',   name: 'Balkanski (Dor.)', iv: [0,2,3,5,7,9,10] }
+];
+
+const INTERVALS = [
+  { id: '3u', label: '+3 Gore', steps: [2] },
+  { id: '3d', label: '-3 Dolje', steps: [-2] },
+  { id: '6u', label: '+6 Gore', steps: [5] },
+  { id: '6d', label: '-6 Dolje', steps: [-5] },
+  { id: 'duet', label: '+3 & +6', steps: [2, 5] }
+];
+
+const DEFAULT_SONGS = [
+  {
+    id: 'rodeni',
+    name: 'Rođeni u pravo vreme (Foršpil)',
+    steps: [
+      { name: 'HARMONIKA', mode: 'pc', ch: 1, msb: 0, lsb: 0, prog: 21, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [69, 67, 65] },
+      { name: 'VIOLINA',   mode: 'pc', ch: 1, msb: 0, lsb: 0, prog: 40, upper: 2, synth: 'vio', triggerType: 'melody', trigger: [65, 64] },
+      { name: 'HARMONIKA (2)', mode: 'pc', ch: 1, msb: 0, lsb: 0, prog: 21, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [69, 67, 65] },
+      { name: 'VIOLINA (2)', mode: 'pc', ch: 1, msb: 0, lsb: 0, prog: 40, upper: 2, synth: 'vio', triggerType: 'melody', trigger: [65, 64] },
+      { name: 'HARMONIKA KRAJ', mode: 'pc', ch: 1, msb: 0, lsb: 0, prog: 21, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [] }
+    ]
+  },
+  {
+    id: 'demo_pa5x',
+    name: 'Pa5X Upper 1/2/3 Instant (Demo)',
+    steps: [
+      { name: 'Upper 1: Harmonika', mode: 'upper', ch: 1, msb: 0, lsb: 0, prog: 0, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [62, 64, 65] },
+      { name: 'Upper 2: Sax / Klarinet', mode: 'upper', ch: 2, msb: 0, lsb: 0, prog: 0, upper: 2, synth: 'sax', triggerType: 'melody', trigger: [67, 65, 64] },
+      { name: 'Upper 3: Synth Lead', mode: 'upper', ch: 3, msb: 0, lsb: 0, prog: 0, upper: 3, synth: 'syn', triggerType: 'melody', trigger: [62, 60] }
+    ]
+  }
+];
+
+const DEFAULT_PRESETS = [
+  { name: 'D Mol Harm.', root: 2, scale: 'min_harm', interval: '3u' },
+  { name: 'A Mol Prir.', root: 9, scale: 'min_nat',  interval: '3u' },
+  { name: 'E Orijent',   root: 4, scale: 'hijaz',    interval: '3u' },
+  { name: 'G Dur',       root: 7, scale: 'maj',      interval: '3u' }
+];
+
+// App State
+const state = {
+  terceOn: true,
+  root: 2, // D
+  scale: 'min_harm',
+  interval: '3u',
+  trillMs: 45,
+  velPct: 82,
+
+  lhOn: false,
+  lhMode: 'hybrid', // hybrid | chord
+  lhSource: 'channel', // channel | split
+  splitNote: 60,
+  lhActiveNotes: new Set(),
+  simChord: null,
+  detectedChord: null,
+
+  autoOn: true,
+  fuzzy: true,
+  abTrillMs: 55,
+  abCooldownMs: 1000,
+  songs: JSON.parse(localStorage.getItem('ksp_songs') || 'null') || JSON.parse(JSON.stringify(DEFAULT_SONGS)),
+  presets: JSON.parse(localStorage.getItem('ksp_presets') || 'null') || JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
+  activeSongId: 'rodeni',
+  activeStepIdx: 0,
+  cooldownUntil: 0,
+  learningStepIdx: -1,
+  learnBuffer: [],
+
+  chIn: 1,
+  chOut: 2,
+  chLh: 3,
+  chPc: 1,
+  midiThru: false,
+  audioOn: true,
+  kbdVisible: true,
+
+  nativeConnected: false,
+  nativeName: '',
+  midiDevices: []
+};
+
+// Active harmony tracking: sourceNote -> { harmNotes: [], timer: null, onTime: ms }
+const activeRightNotes = new Map();
+const pendingNoteTimers = new Map();
+const phraseBuffer = []; // { note, time, isBass }
+const phraseNoteStart = new Map();
+
+// ---------------- AUDIO TEST SYNTH ----------------
+let audioCtx = null;
+const activeVoices = new Map();
+
+function ensureAudio() {
+  if (!state.audioOn) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function getCurrentSynthType() {
+  const song = getActiveSong();
+  if (song && song.steps[state.activeStepIdx]) return song.steps[state.activeStepIdx].synth || 'acc';
+  return 'acc';
+}
+
+function playSynthNote(id, midiNote, vel = 90, forceType = null) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  stopSynthNote(id);
+  const type = forceType || getCurrentSynthType();
+  const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  if (type === 'bass') {
+    osc.type = 'triangle'; osc2.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 0.5, now);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(520, now);
+  } else if (type === 'vio') {
+    osc.type = 'sawtooth'; osc2.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.004, now);
+    filter.type = 'bandpass'; filter.frequency.setValueAtTime(1600, now); filter.Q.value = 1.2;
+  } else if (type === 'sax') {
+    osc.type = 'sawtooth'; osc2.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.002, now);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(1400, now);
+  } else if (type === 'syn') {
+    osc.type = 'square'; osc2.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.005, now);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(2200, now);
+  } else { // acc (Harmonika)
+    osc.type = 'sawtooth'; osc2.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.006, now);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(2400, now);
+  }
+
+  const vol = Math.min(0.22, (vel / 127) * 0.16);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(vol, now + (type === 'vio' ? 0.05 : 0.012));
+
+  osc.connect(filter); osc2.connect(filter);
+  filter.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc2.start(now);
+  activeVoices.set(id, { osc, osc2, gain });
+}
+
+function stopSynthNote(id) {
+  const v = activeVoices.get(id);
+  if (!v || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  try {
+    v.gain.gain.cancelScheduledValues(now);
+    v.gain.gain.setValueAtTime(Math.max(0.001, v.gain.gain.value), now);
+    v.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    v.osc.stop(now + 0.07);
+    v.osc2.stop(now + 0.07);
+  } catch(e){}
+  activeVoices.delete(id);
+}
+
+// ---------------- MIDI TRANSPORT (NATIVE ANDROID + WEB MIDI FALLBACK) ----------------
+let webMidiOut = null;
+
+function hasNativeMidi() {
+  return typeof window.AndroidMidi !== 'undefined' && window.AndroidMidi !== null;
+}
+
+function sendMidi3(status, d1, d2) {
+  blinkLed('out');
+  logMonitor('out', `OUT [${status.toString(16).toUpperCase()}] ${d1} ${d2}`);
+  if (hasNativeMidi()) {
+    window.AndroidMidi.sendMidi3(status, d1, d2);
+  } else if (webMidiOut) {
+    try { webMidiOut.send([status, d1, d2]); } catch(e){}
+  }
+}
+
+function sendMidi2(status, d1) {
+  blinkLed('out');
+  logMonitor('out', `OUT [${status.toString(16).toUpperCase()}] ${d1}`);
+  if (hasNativeMidi()) {
+    window.AndroidMidi.sendMidi2(status, d1);
+  } else if (webMidiOut) {
+    try { webMidiOut.send([status, d1]); } catch(e){}
+  }
+}
+
+window.onNativeMidiStatus = function(st) {
+  state.nativeConnected = !!st.connected;
+  state.nativeName = st.name || '';
+  updateMidiPill();
+  logMonitor('sys', st.message || (st.connected ? 'Spojeno' : 'Odspojeno'));
+};
+
+window.onNativeMidiDevices = function(list) {
+  state.midiDevices = Array.isArray(list) ? list : [];
+  renderMidiModalList();
+};
+
+window.onNativeMidiMessage = function(status, d1, d2) {
+  handleIncomingMidi(status, d1, d2, false);
+};
+
+async function initWebMidiFallback() {
+  if (hasNativeMidi() || !navigator.requestMIDIAccess) return;
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const bind = () => {
+      state.midiDevices = [];
+      for (const inp of access.inputs.values()) {
+        inp.onmidimessage = (e) => {
+          const [s, d1 = 0, d2 = 0] = e.data;
+          handleIncomingMidi(s, d1, d2, false);
+        };
+        state.midiDevices.push({ id: inp.id, name: inp.name, connected: true });
+      }
+      for (const out of access.outputs.values()) {
+        webMidiOut = out;
+        state.nativeConnected = true;
+        state.nativeName = out.name || 'Web MIDI';
+        break;
+      }
+      updateMidiPill();
+      renderMidiModalList();
+    };
+    bind();
+    access.onstatechange = bind;
+  } catch(e) {}
+}
+
+// ---------------- SCALE, CHORD & HARMONY ENGINE ----------------
+function getScaleObj() {
+  return SCALES.find(s => s.id === state.scale) || SCALES[0];
+}
+
+function getEffectiveScalePCs() {
+  const base = getScaleObj().iv.map(i => (state.root + i) % 12);
+  if (!state.lhOn || !state.detectedChord) {
+    return { pcs: base, overrides: [] };
+  }
+  const ch = state.detectedChord;
+  if (state.lhMode === 'chord') {
+    // Pure chord tones + passing scale tones
+    return { pcs: ch.pcs.slice().sort((a,b)=>a-b), overrides: [`Akord: ${ch.label}`] };
+  }
+  // Hybrid mode: keep base scale, shift only clashing pitch classes (+/- 1 semitone) to match active chord
+  const pcs = base.slice();
+  const overrides = [];
+  for (const cp of ch.pcs) {
+    if (!pcs.includes(cp)) {
+      // Find closest pitch class in base scale (distance 1)
+      const idxDown = pcs.indexOf((cp + 11) % 12);
+      const idxUp = pcs.indexOf((cp + 1) % 12);
+      if (idxDown !== -1 && !ch.pcs.includes(pcs[idxDown])) {
+        overrides.push(`${NOTE_NAMES[pcs[idxDown]]}→${NOTE_NAMES[cp]}`);
+        pcs[idxDown] = cp;
+      } else if (idxUp !== -1 && !ch.pcs.includes(pcs[idxUp])) {
+        overrides.push(`${NOTE_NAMES[pcs[idxUp]]}→${NOTE_NAMES[cp]}`);
+        pcs[idxUp] = cp;
+      } else {
+        pcs.push(cp);
+      }
+    }
+  }
+  pcs.sort((a,b) => a - b);
+  return { pcs, overrides };
+}
+
+function computeHarmonyNotes(midiNote) {
+  const { pcs } = getEffectiveScalePCs();
+  const pc = midiNote % 12;
+  const ivObj = INTERVALS.find(x => x.id === state.interval) || INTERVALS[0];
+
+  // Build ordered scale around midiNote
+  const allScaleNotes = [];
+  for (let oct = 0; oct <= 10; oct++) {
+    for (const p of pcs) {
+      const n = oct * 12 + p;
+      if (n >= 0 && n <= 127) allScaleNotes.push(n);
+    }
+  }
+  allScaleNotes.sort((a,b) => a - b);
+
+  // Find exact or nearest index
+  let idx = allScaleNotes.indexOf(midiNote);
+  if (idx === -1) {
+    let best = 0, bestDiff = 999;
+    for (let i = 0; i < allScaleNotes.length; i++) {
+      const d = Math.abs(allScaleNotes[i] - midiNote);
+      if (d < bestDiff) { bestDiff = d; best = i; }
+    }
+    idx = best;
+  }
+
+  const out = [];
+  for (const step of ivObj.steps) {
+    const targetIdx = idx + step;
+    if (targetIdx >= 0 && targetIdx < allScaleNotes.length) {
+      out.push(allScaleNotes[targetIdx]);
+    }
+  }
+  return out;
+}
+
+function detectChordFromSet(noteSet) {
+  if (state.simChord) return state.simChord;
+  if (noteSet.size < 2) return null;
+  const pcs = Array.from(new Set(Array.from(noteSet).map(n => n % 12))).sort((a,b)=>a-b);
+  const templates = [
+    { name: 'dur',  iv: [0,4,7] },
+    { name: 'mol',  iv: [0,3,7] },
+    { name: '7',    iv: [0,4,7,10] },
+    { name: 'm7',   iv: [0,3,7,10] },
+    { name: 'dim',  iv: [0,3,6] },
+    { name: 'aug',  iv: [0,4,8] },
+    { name: 'sus4', iv: [0,5,7] }
+  ];
+  let best = null, bestScore = -1;
+  for (let root = 0; root < 12; root++) {
+    for (const t of templates) {
+      const tPcs = t.iv.map(i => (root + i) % 12);
+      let hits = 0;
+      for (const p of pcs) if (tPcs.includes(p)) hits++;
+      const score = hits * 10 - Math.abs(tPcs.length - pcs.length) * 3;
+      if (hits >= 2 && score > bestScore) {
+        bestScore = score;
+        best = { root, label: `${NOTE_NAMES[root]} ${t.name}`, pcs: tPcs };
+      }
+    }
+  }
+  return best;
+}
+
+// ---------------- AUTO BOJE ENGINE ----------------
+function getActiveSong() {
+  return state.songs.find(s => s.id === state.activeSongId) || state.songs[0];
+}
+
+function applyStepToKorg(step, idx) {
+  state.activeStepIdx = idx;
+  state.cooldownUntil = Date.now() + state.abCooldownMs;
+  phraseBuffer.length = 0;
+
+  if (step.mode === 'upper') {
+    // Instant Upper 1/2/3 Mute/Unmute via CC#7 on channels 1,2,3
+    for (let u = 1; u <= 3; u++) {
+      const vol = (u === Number(step.upper)) ? 115 : 0;
+      sendMidi3(0xB0 | ((u - 1) & 0x0F), 7, vol);
+    }
+    logMonitor('sys', `AUTO BOJA → ${step.name} (Upper ${step.upper})`);
+  } else {
+    // Program Change + Bank Select MSB/LSB
+    const ch = (Number(step.ch || state.chPc) - 1) & 0x0F;
+    sendMidi3(0xB0 | ch, 0, Number(step.msb || 0) & 0x7F);
+    sendMidi3(0xB0 | ch, 32, Number(step.lsb || 0) & 0x7F);
+    sendMidi2(0xC0 | ch, Number(step.prog || 0) & 0x7F);
+    logMonitor('sys', `AUTO BOJA → ${step.name} (Ch${ch+1} PC#${step.prog})`);
+  }
+
+  renderAutoBoje();
+  highlightTriggerKeys();
+}
+
+function checkAutoBojeTrigger(note, isBass) {
+  if (!state.autoOn) return;
+  const song = getActiveSong();
+  if (!song || !song.steps.length) return;
+  const step = song.steps[state.activeStepIdx];
+  if (!step || !step.trigger || !step.trigger.length) return;
+
+  // Check if learning
+  if (state.learningStepIdx >= 0) {
+    state.learnBuffer.push(note);
+    if (state.learnBuffer.length > 5) state.learnBuffer.shift();
+    song.steps[state.learningStepIdx].trigger = state.learnBuffer.slice();
+    saveSongs();
+    renderAutoBoje();
+    return;
+  }
+
+  if (Date.now() < state.cooldownUntil) return;
+  if (step.triggerType === 'bass' && !isBass) return;
+  if (step.triggerType === 'melody' && isBass) return;
+
+  phraseBuffer.push({ note, time: Date.now() });
+  if (phraseBuffer.length > 10) phraseBuffer.shift();
+  document.getElementById('bufNotesTxt').textContent =
+    'Buffer: ' + phraseBuffer.slice(-5).map(x => midiToName(x.note)).join(' ');
+
+  const target = step.trigger;
+  const recent = phraseBuffer.map(x => x.note);
+
+  let matched = false;
+  if (!state.fuzzy) {
+    // Exact suffix match
+    if (recent.length >= target.length) {
+      matched = true;
+      for (let i = 0; i < target.length; i++) {
+        if (recent[recent.length - target.length + i] !== target[i]) { matched = false; break; }
+      }
+    }
+  } else {
+    // Fuzzy subsequence match ending on last played note (allows trillers/grace notes between!)
+    if (recent[recent.length - 1] === target[target.length - 1]) {
+      let ti = target.length - 1;
+      for (let ri = recent.length - 1; ri >= 0 && ti >= 0; ri--) {
+        if (recent[ri] === target[ti]) ti--;
+      }
+      if (ti < 0) matched = true;
+    }
+  }
+
+  if (matched) {
+    const nextIdx = (state.activeStepIdx + 1) % song.steps.length;
+    applyStepToKorg(song.steps[nextIdx], nextIdx);
+  }
+}
+
+// ---------------- MAIN INCOMING MIDI HANDLER ----------------
+function handleIncomingMidi(status, d1, d2, fromVirtualKbd) {
+  const type = status & 0xF0;
+  const ch = (status & 0x0F) + 1;
+
+  if (!fromVirtualKbd) {
+    blinkLed('in');
+    logMonitor('in', `IN  Ch${ch} [${type.toString(16).toUpperCase()}] ${d1} ${d2}`);
+  }
+
+  const isNoteOn = (type === 0x90 && d2 > 0);
+  const isNoteOff = (type === 0x80 || (type === 0x90 && d2 === 0));
+
+  // Route Left Hand (Ch LH or Split below splitNote on Ch IN)
+  const isLeftHand = (state.lhSource === 'channel' && ch === state.chLh) ||
+                     (state.lhSource === 'split' && ch === state.chIn && d1 < state.splitNote);
+
+  if (isLeftHand && (isNoteOn || isNoteOff)) {
+    if (isNoteOn) {
+      state.lhActiveNotes.add(d1);
+      state.simChord = null;
+      if (fromVirtualKbd) playSynthNote('bass_' + d1, d1, d2, 'bass');
+      if (state.autoOn) {
+        if (state.abTrillMs === 0) checkAutoBojeTrigger(d1, true);
+        else phraseNoteStart.set('b_' + d1, Date.now());
+      }
+    } else {
+      state.lhActiveNotes.delete(d1);
+      if (fromVirtualKbd) stopSynthNote('bass_' + d1);
+      const t0 = phraseNoteStart.get('b_' + d1);
+      if (t0 && (Date.now() - t0) >= state.abTrillMs) {
+        checkAutoBojeTrigger(d1, true);
+      }
+      phraseNoteStart.delete('b_' + d1);
+    }
+    state.detectedChord = detectChordFromSet(state.lhActiveNotes);
+    renderLeftHandStatus();
+    if (state.lhSource === 'split') return; // Don't harmonize split bass notes
+  }
+
+  // Right Hand Channel
+  if (ch === state.chIn) {
+    if (isNoteOn) {
+      if (state.midiThru && !fromVirtualKbd) sendMidi3(status, d1, d2);
+      if (fromVirtualKbd) playSynthNote('lead_' + d1, d1, d2);
+      markKey(d1, 'pressed', true);
+
+      // Track phrase note start for Auto Boje triller filter
+      phraseNoteStart.set('m_' + d1, Date.now());
+      if (state.abTrillMs === 0 || state.learningStepIdx >= 0) {
+        checkAutoBojeTrigger(d1, false);
+      } else {
+        setTimeout(() => {
+          if (phraseNoteStart.has('m_' + d1)) {
+            checkAutoBojeTrigger(d1, false);
+            phraseNoteStart.delete('m_' + d1);
+          }
+        }, state.abTrillMs);
+      }
+
+      // Harmony generation with Triller debounce
+      if (state.terceOn) {
+        const triggerHarmony = () => {
+          const harms = computeHarmonyNotes(d1);
+          const outVel = Math.max(1, Math.min(127, Math.round(d2 * (state.velPct / 100))));
+          const outStatus = 0x90 | ((state.chOut - 1) & 0x0F);
+          harms.forEach(h => {
+            sendMidi3(outStatus, h, outVel);
+            if (fromVirtualKbd) playSynthNote('harm_' + d1 + '_' + h, h, outVel);
+            markKey(h, 'harm', true);
+          });
+          activeRightNotes.set(d1, harms);
+          document.getElementById('dispIn').textContent = midiToName(d1);
+          document.getElementById('dispOut').textContent = harms.map(midiToName).join('+') || '--';
+        };
+
+        if (state.trillMs > 0) {
+          const tid = setTimeout(() => {
+            pendingNoteTimers.delete(d1);
+            triggerHarmony();
+          }, state.trillMs);
+          pendingNoteTimers.set(d1, tid);
+        } else {
+          triggerHarmony();
+        }
+      } else {
+        document.getElementById('dispIn').textContent = midiToName(d1);
+        document.getElementById('dispOut').textContent = 'BYPASS';
+      }
+    } else if (isNoteOff) {
+      if (state.midiThru && !fromVirtualKbd) sendMidi3(status, d1, 0);
+      if (fromVirtualKbd) stopSynthNote('lead_' + d1);
+      markKey(d1, 'pressed', false);
+      phraseNoteStart.delete('m_' + d1);
+
+      if (pendingNoteTimers.has(d1)) {
+        clearTimeout(pendingNoteTimers.get(d1));
+        pendingNoteTimers.delete(d1);
+      }
+      const harms = activeRightNotes.get(d1);
+      if (harms) {
+        const offStatus = 0x80 | ((state.chOut - 1) & 0x0F);
+        harms.forEach(h => {
+          sendMidi3(offStatus, h, 0);
+          if (fromVirtualKbd) stopSynthNote('harm_' + d1 + '_' + h);
+          markKey(h, 'harm', false);
+        });
+        activeRightNotes.delete(d1);
+      }
+    } else if (type === 0xB0 && d1 === 64) {
+      // Forward Sustain Pedal to harmony channel!
+      sendMidi3(0xB0 | ((state.chOut - 1) & 0x0F), 64, d2);
+    }
+  }
+}
+
+function triggerPanic() {
+  for (const tid of pendingNoteTimers.values()) clearTimeout(tid);
+  pendingNoteTimers.clear();
+  for (const [src, harms] of activeRightNotes.entries()) {
+    harms.forEach(h => {
+      sendMidi3(0x80 | ((state.chOut - 1) & 0x0F), h, 0);
+      markKey(h, 'harm', false);
+    });
+    markKey(src, 'pressed', false);
+  }
+  activeRightNotes.clear();
+  for (const id of Array.from(activeVoices.keys())) stopSynthNote(id);
+  if (hasNativeMidi()) {
+    window.AndroidMidi.panicAllChannels();
+  } else {
+    for (let ch = 0; ch < 16; ch++) sendMidi3(0xB0 | ch, 123, 0);
+  }
+  logMonitor('sys', 'PANIC: Sve note ugašene!');
+}
+
+// ---------------- UI RENDERING ----------------
+function midiToName(n) {
+  return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  if (id === 'boje') highlightTriggerKeys();
+}
+
+function updateMidiPill() {
+  const pill = document.getElementById('midiPill');
+  const lbl = document.getElementById('midiLabel');
+  if (state.nativeConnected) {
+    pill.classList.add('connected');
+    lbl.textContent = state.nativeName || 'USB MIDI Spojen';
+  } else {
+    pill.classList.remove('connected');
+    lbl.textContent = hasNativeMidi() ? 'Spoji USB MIDI (Korg)' : 'Demo Mod (Nema USB)';
+  }
+}
+
+let ledInT, ledOutT;
+function blinkLed(which) {
+  const el = document.getElementById(which === 'in' ? 'ledIn' : 'ledOut');
+  const cls = which === 'in' ? 'in-on' : 'out-on';
+  el.classList.add(cls);
+  if (which === 'in') { clearTimeout(ledInT); ledInT = setTimeout(() => el.classList.remove(cls), 90); }
+  else { clearTimeout(ledOutT); ledOutT = setTimeout(() => el.classList.remove(cls), 90); }
+}
+
+function logMonitor(kind, txt) {
+  const mon = document.getElementById('midiMonitor');
+  if (!mon) return;
+  const line = document.createElement('div');
+  line.className = kind === 'in' ? 'm-in' : (kind === 'out' ? 'm-out' : 'm-sys');
+  const t = new Date().toTimeString().slice(0,8);
+  line.textContent = `[${t}] ${txt}`;
+  mon.prepend(line);
+  while (mon.children.length > 40) mon.removeChild(mon.lastChild);
+}
+function clearMonitor() { document.getElementById('midiMonitor').innerHTML = ''; }
+
+function renderSvirka() {
+  const btn = document.getElementById('btnMaster');
+  btn.classList.toggle('on', state.terceOn);
+  document.getElementById('masterTxt').textContent = state.terceOn ? 'TERCE: ON' : 'TERCE: OFF';
+  const sc = getScaleObj();
+  document.getElementById('masterSub').textContent = `${NOTE_NAMES[state.root]} ${sc.name}`;
+  document.getElementById('currentKeyTxt').textContent = NOTE_NAMES[state.root];
+  const iv = INTERVALS.find(x => x.id === state.interval);
+  document.getElementById('dispIntTag').textContent = iv ? iv.label : '+3 Gore';
+
+  // Root grid
+  const rg = document.getElementById('rootGrid');
+  rg.innerHTML = '';
+  NOTE_NAMES.forEach((n, idx) => {
+    const b = document.createElement('button');
+    b.className = 'key-btn' + (n.includes('#') || n === 'Bb' ? ' sharp' : '') + (state.root === idx ? ' active' : '');
+    b.textContent = n;
+    b.onclick = () => { state.root = idx; renderSvirka(); renderLeftHandStatus(); };
+    rg.appendChild(b);
+  });
+
+  // Scale grid
+  const sg = document.getElementById('scaleGrid');
+  sg.innerHTML = '';
+  SCALES.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'pill-btn' + (state.scale === s.id ? ' active' : '');
+    b.textContent = s.name;
+    b.onclick = () => { state.scale = s.id; renderSvirka(); renderLeftHandStatus(); };
+    sg.appendChild(b);
+  });
+
+  // Interval grid
+  const ig = document.getElementById('intervalGrid');
+  ig.innerHTML = '';
+  INTERVALS.forEach(x => {
+    const b = document.createElement('button');
+    b.className = 'pill-btn' + (state.interval === x.id ? ' active-green' : '');
+    b.textContent = x.label;
+    b.onclick = () => { state.interval = x.id; renderSvirka(); };
+    ig.appendChild(b);
+  });
+
+  // Presets
+  const pr = document.getElementById('presetRow');
+  pr.innerHTML = '';
+  state.presets.forEach((p, idx) => {
+    const c = document.createElement('button');
+    const isAct = p.root === state.root && p.scale === state.scale && p.interval === state.interval;
+    c.className = 'preset-chip' + (isAct ? ' active' : '');
+    c.textContent = p.name;
+    c.onclick = () => { state.root = p.root; state.scale = p.scale; state.interval = p.interval; renderSvirka(); renderLeftHandStatus(); };
+    pr.appendChild(c);
+  });
+}
+
+function toggleTerce() { state.terceOn = !state.terceOn; renderSvirka(); }
+function updateSliders() {
+  state.trillMs = Number(document.getElementById('rngTrill').value);
+  state.velPct = Number(document.getElementById('rngVel').value);
+  document.getElementById('trillVal').textContent = state.trillMs + ' ms';
+  document.getElementById('velVal').textContent = state.velPct + '%';
+}
+function saveCurrentPreset() {
+  const sc = getScaleObj();
+  const label = `${NOTE_NAMES[state.root]} ${sc.name.slice(0,6)}`;
+  state.presets.push({ name: label, root: state.root, scale: state.scale, interval: state.interval });
+  localStorage.setItem('ksp_presets', JSON.stringify(state.presets));
+  renderSvirka();
+}
+
+// Left Hand UI
+function renderLeftHandStatus() {
+  const btn = document.getElementById('btnLhToggle');
+  btn.textContent = state.lhOn ? 'Praćenje: UKLJUČENO' : 'Praćenje: ISKLJUČENO';
+  btn.className = 'pill-btn' + (state.lhOn ? ' active-green' : '');
+  document.getElementById('btnLhMode').textContent = 'Mod: ' + (state.lhMode === 'hybrid' ? 'Hibridni' : 'Čisti Akord');
+  document.getElementById('btnLhSrcCh').className = 'pill-btn' + (state.lhSource === 'channel' ? ' active' : '');
+  document.getElementById('btnLhSrcSplit').className = 'pill-btn' + (state.lhSource === 'split' ? ' active' : '');
+
+  const ch = state.detectedChord;
+  const eff = getEffectiveScalePCs();
+  document.getElementById('lhChordBig').textContent = ch ? ch.label : '—';
+  document.getElementById('lhOverrideTxt').textContent = !state.lhOn
+    ? 'Uključi praćenje iznad da akord korigira terce'
+    : (eff.overrides.length ? 'Korekcija ljestvice: ' + eff.overrides.join(', ') : (ch ? 'Svi tonovi unutar bazne ljestvice' : 'Čeka akord lijeve ruke...'));
+
+  document.getElementById('dispChordTag').textContent = state.lhOn
+    ? ('Lijeva: ' + (ch ? ch.label : 'ON'))
+    : 'Lijeva: OFF';
+}
+
+function toggleLeftHand() { state.lhOn = !state.lhOn; renderLeftHandStatus(); }
+function cycleLhMode() { state.lhMode = state.lhMode === 'hybrid' ? 'chord' : 'hybrid'; renderLeftHandStatus(); }
+function setLhSource(src) { state.lhSource = src; renderLeftHandStatus(); }
+
+function renderSimChords() {
+  const chords = [
+    { label: 'Dm', pcs: [2,5,9] }, { label: 'Gm', pcs: [7,10,2] },
+    { label: 'A7', pcs: [9,1,4,7] }, { label: 'A dur', pcs: [9,1,4] },
+    { label: 'Am', pcs: [9,0,4] }, { label: 'E dur', pcs: [4,8,11] },
+    { label: 'D dur', pcs: [2,6,9] }, { label: 'C dur', pcs: [0,4,7] }
+  ];
+  const g = document.getElementById('simChordGrid');
+  g.innerHTML = '';
+  chords.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'pill-btn' + (state.simChord && state.simChord.label === c.label ? ' active-amber' : '');
+    b.textContent = c.label;
+    b.onclick = () => {
+      state.lhOn = true;
+      state.simChord = { root: c.pcs[0], label: c.label, pcs: c.pcs };
+      state.detectedChord = state.simChord;
+      renderLeftHandStatus();
+      renderSimChords();
+    };
+    g.appendChild(b);
+  });
+}
+function clearSimChord() { state.simChord = null; state.detectedChord = null; renderLeftHandStatus(); renderSimChords(); }
+
+// Auto Boje UI
+function saveSongs() { localStorage.setItem('ksp_songs', JSON.stringify(state.songs)); }
+
+function renderAutoBoje() {
+  const sel = document.getElementById('selSong');
+  sel.innerHTML = '';
+  state.songs.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s.id; o.textContent = s.name;
+    if (s.id === state.activeSongId) o.selected = true;
+    sel.appendChild(o);
+  });
+
+  const btnT = document.getElementById('btnAutoToggle');
+  btnT.textContent = state.autoOn ? 'AUTO: ON' : 'AUTO: OFF';
+  btnT.className = 'btn-sm ' + (state.autoOn ? 'green' : '');
+
+  const song = getActiveSong();
+  const list = document.getElementById('stepsList');
+  list.innerHTML = '';
+  if (!song) return;
+
+  const cur = song.steps[state.activeStepIdx];
+  document.getElementById('autoStatusTxt').textContent = cur
+    ? `Aktivno: ${cur.name} (${state.activeStepIdx + 1}/${song.steps.length})`
+    : 'Nema koraka';
+
+  song.steps.forEach((st, i) => {
+    const card = document.createElement('div');
+    card.className = 'step-card' + (i === state.activeStepIdx ? ' active' : '');
+    const trigTxt = (st.trigger && st.trigger.length)
+      ? st.trigger.map(midiToName).join(' → ')
+      : 'Ručno / Zadnji korak';
+    const isLearn = state.learningStepIdx === i;
+    const modeDesc = st.mode === 'upper'
+      ? `Pa5X Upper ${st.upper}`
+      : `Ch${st.ch} PC#${st.prog} (${st.msb}/${st.lsb})`;
+
+    card.innerHTML = `
+      <div class="step-head">
+        <div class="step-name" onclick="applyStepToKorg(getActiveSong().steps[${i}], ${i})">
+          <span class="step-badge">#${i+1}</span>
+          <span>${st.name}</span>
+        </div>
+        <div style="display:flex; gap:5px;">
+          <button class="btn-sm ${isLearn ? 'amber' : ''}" onclick="toggleLearn(${i})">${isLearn ? 'GOTOVO' : 'SNIMI OKIDAČ'}</button>
+          <button class="btn-sm" onclick="toggleStepEdit(${i})">Uredi</button>
+        </div>
+      </div>
+      <div class="step-trig">
+        <span>${modeDesc} • ${st.triggerType === 'bass' ? 'Bas' : 'Melodija'}</span>
+        <span class="trig-seq">${isLearn ? 'SVIRAJ OKIDAČ...' : trigTxt}</span>
+      </div>
+      <div id="step-edit-${i}" class="step-edit">
+        <div class="edit-row">
+          <div class="edit-field" style="grid-column:span 2;">
+            <label>Naziv boje</label>
+            <input type="text" value="${st.name}" onchange="editStep(${i},'name',this.value)" />
+          </div>
+          <div class="edit-field">
+            <label>Način</label>
+            <select onchange="editStep(${i},'mode',this.value)">
+              <option value="pc" ${st.mode==='pc'?'selected':''}>Prog. Change</option>
+              <option value="upper" ${st.mode==='upper'?'selected':''}>Upper Mute</option>
+            </select>
+          </div>
+        </div>
+        <div class="edit-row">
+          <div class="edit-field">
+            <label>${st.mode==='upper'?'Upper (1-3)':'Program #'}</label>
+            <input type="number" min="0" max="127" value="${st.mode==='upper'?st.upper:st.prog}" onchange="editStep(${i},'${st.mode==='upper'?'upper':'prog'}',Number(this.value))" />
+          </div>
+          <div class="edit-field">
+            <label>Bank MSB</label>
+            <input type="number" min="0" max="127" value="${st.msb}" onchange="editStep(${i},'msb',Number(this.value))" />
+          </div>
+          <div class="edit-field">
+            <label>Bank LSB</label>
+            <input type="number" min="0" max="127" value="${st.lsb}" onchange="editStep(${i},'lsb',Number(this.value))" />
+          </div>
+        </div>
+        <div class="edit-row">
+          <div class="edit-field">
+            <label>MIDI Kanal</label>
+            <input type="number" min="1" max="16" value="${st.ch}" onchange="editStep(${i},'ch',Number(this.value))" />
+          </div>
+          <div class="edit-field">
+            <label>Okidač iz</label>
+            <select onchange="editStep(${i},'triggerType',this.value)">
+              <option value="melody" ${st.triggerType==='melody'?'selected':''}>Desna (Melodija)</option>
+              <option value="bass" ${st.triggerType==='bass'?'selected':''}>Lijeva (Bas)</option>
+            </select>
+          </div>
+          <div class="edit-field" style="justify-content:flex-end;">
+            <button class="btn-sm red" onclick="deleteStep(${i})">Obriši korak</button>
+          </div>
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function toggleAutoBoje() { state.autoOn = !state.autoOn; renderAutoBoje(); }
+function selectSong(id) { state.activeSongId = id; state.activeStepIdx = 0; state.learningStepIdx = -1; renderAutoBoje(); highlightTriggerKeys(); }
+function resetSongStep() { const s = getActiveSong(); if (s && s.steps.length) applyStepToKorg(s.steps[0], 0); }
+function jumpStep(delta) {
+  const s = getActiveSong(); if (!s || !s.steps.length) return;
+  const next = (state.activeStepIdx + delta + s.steps.length) % s.steps.length;
+  applyStepToKorg(s.steps[next], next);
+}
+function toggleStepEdit(i) {
+  const el = document.getElementById('step-edit-' + i);
+  if (el) el.classList.toggle('open');
+}
+function editStep(i, key, val) {
+  const s = getActiveSong(); if (!s) return;
+  s.steps[i][key] = val;
+  saveSongs(); renderAutoBoje();
+}
+function deleteStep(i) {
+  const s = getActiveSong(); if (!s || s.steps.length <= 1) return;
+  s.steps.splice(i, 1);
+  if (state.activeStepIdx >= s.steps.length) state.activeStepIdx = 0;
+  saveSongs(); renderAutoBoje();
+}
+function addStepToSong() {
+  const s = getActiveSong(); if (!s) return;
+  s.steps.push({ name: 'Nova Boja ' + (s.steps.length + 1), mode: 'pc', ch: state.chPc, msb: 0, lsb: 0, prog: 0, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [] });
+  saveSongs(); renderAutoBoje();
+}
+function addNewSong() {
+  const name = prompt('Naziv pjesme / foršpila:');
+  if (!name) return;
+  const id = 'song_' + Date.now();
+  state.songs.push({
+    id, name,
+    steps: [
+      { name: 'BOJA 1 (Harmonika)', mode: 'pc', ch: state.chPc, msb: 0, lsb: 0, prog: 21, upper: 1, synth: 'acc', triggerType: 'melody', trigger: [] },
+      { name: 'BOJA 2 (Violina)', mode: 'pc', ch: state.chPc, msb: 0, lsb: 0, prog: 40, upper: 2, synth: 'vio', triggerType: 'melody', trigger: [] }
+    ]
+  });
+  state.activeSongId = id; state.activeStepIdx = 0;
+  saveSongs(); renderAutoBoje();
+}
+function deleteCurrentSong() {
+  if (state.songs.length <= 1) return;
+  state.songs = state.songs.filter(s => s.id !== state.activeSongId);
+  state.activeSongId = state.songs[0].id; state.activeStepIdx = 0;
+  saveSongs(); renderAutoBoje();
+}
+function toggleLearn(i) {
+  if (state.learningStepIdx === i) {
+    state.learningStepIdx = -1;
+    state.learnBuffer = [];
+  } else {
+    state.learningStepIdx = i;
+    state.learnBuffer = [];
+    getActiveSong().steps[i].trigger = [];
+  }
+  renderAutoBoje();
+  highlightTriggerKeys();
+}
+function updateAutoParams() {
+  state.abTrillMs = Number(document.getElementById('rngAbTrill').value);
+  state.abCooldownMs = Number(document.getElementById('rngAbCool').value);
+  document.getElementById('abTrillVal').textContent = state.abTrillMs + ' ms';
+  document.getElementById('abCoolVal').textContent = (state.abCooldownMs / 1000).toFixed(1) + ' s';
+}
+function toggleFuzzy() {
+  state.fuzzy = !state.fuzzy;
+  const b = document.getElementById('btnFuzzy');
+  b.textContent = state.fuzzy ? 'UKLJUČENO' : 'ISKLJUČENO';
+  b.className = 'btn-sm ' + (state.fuzzy ? 'green' : '');
+}
+
+// Cooldown progress animation
+setInterval(() => {
+  const bar = document.getElementById('cooldownBar');
+  if (!bar) return;
+  const rem = state.cooldownUntil - Date.now();
+  if (rem > 0) {
+    bar.style.width = Math.min(100, (rem / state.abCooldownMs) * 100) + '%';
+  } else {
+    bar.style.width = '0%';
+  }
+}, 60);
+
+// Settings UI
+function populateChannelSelects() {
+  ['selChIn','selChOut','selChLh','selChPc'].forEach(id => {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    for (let c = 1; c <= 16; c++) {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = 'Kanal ' + c;
+      el.appendChild(o);
+    }
+  });
+  document.getElementById('selChIn').value = state.chIn;
+  document.getElementById('selChOut').value = state.chOut;
+  document.getElementById('selChLh').value = state.chLh;
+  document.getElementById('selChPc').value = state.chPc;
+}
+function updateSettings() {
+  state.chIn = Number(document.getElementById('selChIn').value);
+  state.chOut = Number(document.getElementById('selChOut').value);
+  state.chLh = Number(document.getElementById('selChLh').value);
+  state.chPc = Number(document.getElementById('selChPc').value);
+  state.splitNote = Number(document.getElementById('selSplitNote').value);
+}
+function toggleThru() {
+  state.midiThru = !state.midiThru;
+  const b = document.getElementById('btnThru');
+  b.textContent = state.midiThru ? 'ON' : 'OFF';
+  b.className = 'btn-sm ' + (state.midiThru ? 'green' : '');
+}
+function toggleAudio() {
+  state.audioOn = !state.audioOn;
+  const b = document.getElementById('btnAudio');
+  b.textContent = state.audioOn ? 'ON' : 'OFF';
+  b.className = 'btn-sm ' + (state.audioOn ? 'green' : '');
+}
+
+// MIDI Modal
+function openMidiModal() {
+  if (hasNativeMidi()) {
+    try { state.midiDevices = JSON.parse(window.AndroidMidi.getDevicesJson()); } catch(e){}
+  }
+  renderMidiModalList();
+  document.getElementById('midiModal').classList.add('open');
+}
+function closeMidiModal() { document.getElementById('midiModal').classList.remove('open'); }
+function refreshMidiDevices() {
+  if (hasNativeMidi()) {
+    window.AndroidMidi.autoConnect();
+    try { state.midiDevices = JSON.parse(window.AndroidMidi.getDevicesJson()); } catch(e){}
+    renderMidiModalList();
+  } else {
+    initWebMidiFallback();
+  }
+}
+function renderMidiModalList() {
+  const el = document.getElementById('midiDeviceList');
+  if (!el) return;
+  if (!state.midiDevices.length) {
+    el.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:10px 0;">Nema pronađenih USB-MIDI uređaja.<br/>Spoji Korg Pa5X / Kronos USB kabelom u S24 Ultra i klikni Osvježi.</div>';
+    return;
+  }
+  el.innerHTML = '';
+  state.midiDevices.forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'dev-item' + (d.connected ? ' connected' : '');
+    row.innerHTML = `<div><b>${d.name}</b><div style="font-size:11px;color:var(--muted);">IN:${d.inPorts||1} OUT:${d.outPorts||1}</div></div><span style="font-size:12px;font-weight:700;">${d.connected ? 'SPOJENO' : 'Spoji'}</span>`;
+    row.onclick = () => {
+      if (hasNativeMidi()) window.AndroidMidi.connectDevice(d.id);
+      closeMidiModal();
+    };
+    el.appendChild(row);
+  });
+}
+
+// ---------------- MINI SPLIT KEYBOARD (C3=48 to E5=76) ----------------
+const WHITE_NOTES = [48,50,52,53,55,57,59, 60,62,64,65,67,69,71, 72,74,76];
+const BLACK_DEFS = [
+  { n: 49, afterIdx: 0 }, { n: 51, afterIdx: 1 },
+  { n: 54, afterIdx: 3 }, { n: 56, afterIdx: 4 }, { n: 58, afterIdx: 5 },
+  { n: 61, afterIdx: 7 }, { n: 63, afterIdx: 8 },
+  { n: 66, afterIdx: 10 }, { n: 68, afterIdx: 11 }, { n: 70, afterIdx: 12 },
+  { n: 73, afterIdx: 14 }, { n: 75, afterIdx: 15 }
+];
+
+function buildKeyboard() {
+  const wrap = document.getElementById('kbdKeys');
+  wrap.innerHTML = '';
+  const totalW = WHITE_NOTES.length;
+
+  const bindKey = (el, midiNote) => {
+    const isBass = midiNote < 60;
+    const ch = isBass ? (state.lhSource === 'channel' ? state.chLh : state.chIn) : state.chIn;
+    const down = (e) => {
+      e.preventDefault();
+      handleIncomingMidi(0x90 | ((ch - 1) & 0x0F), midiNote, 100, true);
+    };
+    const up = (e) => {
+      e.preventDefault();
+      handleIncomingMidi(0x80 | ((ch - 1) & 0x0F), midiNote, 0, true);
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointercancel', up);
+  };
+
+  WHITE_NOTES.forEach(n => {
+    const k = document.createElement('div');
+    k.className = 'wkey' + (n < 60 ? ' bass' : '');
+    k.dataset.note = n;
+    k.textContent = NOTE_NAMES[n % 12];
+    bindKey(k, n);
+    wrap.appendChild(k);
+  });
+
+  BLACK_DEFS.forEach(b => {
+    const k = document.createElement('div');
+    k.className = 'bkey';
+    k.dataset.note = b.n;
+    const leftPct = ((b.afterIdx + 1) / totalW) * 100 - 2.25;
+    k.style.left = leftPct + '%';
+    bindKey(k, b.n);
+    wrap.appendChild(k);
+  });
+}
+
+function markKey(note, cls, on) {
+  const el = document.querySelector(`[data-note="${note}"]`);
+  if (el) el.classList.toggle(cls, on);
+}
+
+function highlightTriggerKeys() {
+  document.querySelectorAll('.trig-dot').forEach(d => d.remove());
+  const song = getActiveSong();
+  if (!song || !song.steps[state.activeStepIdx]) return;
+  const trig = song.steps[state.activeStepIdx].trigger || [];
+  trig.forEach(n => {
+    const el = document.querySelector(`[data-note="${n}"]`);
+    if (el && !el.querySelector('.trig-dot')) {
+      const dot = document.createElement('span');
+      dot.className = 'trig-dot';
+      el.appendChild(dot);
+    }
+  });
+}
+
+function toggleKeyboard() {
+  state.kbdVisible = !state.kbdVisible;
+  document.getElementById('kbdKeys').classList.toggle('hidden', !state.kbdVisible);
+}
+
+// ---------------- INIT ----------------
+populateChannelSelects();
+renderSvirka();
+renderLeftHandStatus();
+renderSimChords();
+renderAutoBoje();
+buildKeyboard();
+highlightTriggerKeys();
+updateMidiPill();
+if (!hasNativeMidi()) initWebMidiFallback();
+</script>
+</body>
+</html>
